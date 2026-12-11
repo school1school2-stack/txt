@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#286b8e">
+<title>محول PDF إلى TXT</title>
+<style>
+:root{--ink:#24313b;--muted:#697783;--line:#dce4e9;--blue:#286b8e;--blue2:#eaf3f7;--bg:#f3f6f8;--green:#23734d;--red:#a43d3d}
+*{box-sizing:border-box}
+body{margin:0;padding:18px 12px;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+main{max-width:960px;margin:16px auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 5px 22px #2637460b}
+h1{font-size:24px;margin:0 0 7px} .sub{color:var(--muted);line-height:1.8;margin:0 0 20px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tab{border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 17px;border-radius:10px;font:inherit;cursor:pointer}
+.tab.active{background:var(--blue);border-color:var(--blue);color:white}
+.panel{display:none}.panel.active{display:block}
+label{display:block;font-weight:bold;margin:14px 0 7px}
+input[type=text],textarea{width:100%;border:1px solid #cbd6de;border-radius:10px;padding:12px;font:inherit;color:var(--ink);background:#fff}
+textarea{min-height:42vh;resize:vertical;line-height:1.9;white-space:pre-wrap}
+input:focus,textarea:focus{outline:2px solid #b8d6e5;border-color:#6d9fb9}
+.drop{border:2px dashed #a9c2d0;background:#f7fbfd;border-radius:14px;padding:25px 14px;text-align:center;cursor:pointer;line-height:1.9}
+.drop.drag{background:#eaf4f8;border-color:var(--blue)}
+.drop strong{color:var(--blue)}
+.filemeta{color:var(--muted);font-size:14px;margin-top:8px;overflow-wrap:anywhere}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button.action{border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:bold;cursor:pointer}
+.primary{background:var(--blue);color:white}.soft{background:#edf1f4;color:#34434e}
+button:disabled{opacity:.55;cursor:not-allowed}
+#status{min-height:26px;margin-top:12px;line-height:1.7;color:var(--green)}
+#status.error{color:var(--red)}
+.note{font-size:13px;color:var(--muted);line-height:1.8;margin-top:12px}
+.progress{height:7px;background:#edf1f4;border-radius:20px;overflow:hidden;margin-top:10px;display:none}
+.progress span{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+@media(max-width:560px){main{margin:0 auto;padding:16px}h1{font-size:21px}textarea{min-height:48vh}.row button{flex:1}}
+</style>
+</head>
+<body>
+<main>
+<h1>محول PDF إلى TXT</h1>
+<p class="sub">استخرج النص من ملفات PDF كبيرة أو صغيرة، أو اكتب نصك مباشرة، ثم احفظه في ملف TXT يدعم العربية. لا يوجد حد 50 ميجابايت محدد داخل الأداة؛ وقد تحد ذاكرة الجهاز من حجم الملف الممكن معالجته.</p>
+<div class="tabs">
+<button class="tab active" data-tab="pdf" type="button">تحويل PDF إلى TXT</button>
+<button class="tab" data-tab="write" type="button">كتابة نص وحفظه</button>
+</div>
+
+<section class="panel active" id="pdf">
+<div class="drop" id="drop">
+<strong>اضغط لاختيار ملف PDF</strong><br>أو اسحب الملف وأفلته هنا
+<div class="filemeta" id="filemeta">لم يتم اختيار ملف بعد — لا يوجد حد حجم محدد في الأداة</div>
+<input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
+</div>
+<div class="row">
+<button class="action primary" id="extract" type="button" disabled>استخراج النص</button>
+<button class="action soft" id="clearPdf" type="button">إزالة الملف</button>
+</div>
+<div class="progress" id="progress"><span id="bar"></span></div>
+<div id="pdfStatus" role="status" aria-live="polite"></div>
+<label for="pdfText">النص المستخرج (يمكنك مراجعته وتعديله)</label>
+<textarea id="pdfText" placeholder="سيظهر النص المستخرج من ملف PDF هنا..."></textarea>
+<label for="pdfName">اسم ملف TXT الناتج</label>
+<input id="pdfName" type="text" value="النص_المستخرج">
+<div class="row"><button class="action primary" id="savePdfText" type="button">حفظ النص بصيغة TXT</button></div>
+<p class="note">تتم معالجة الملف داخل متصفحك ولا يُرفع إلى خادم. إذا كان PDF عبارة عن صور ممسوحة ضوئيًا فقد لا يحتوي على نص قابل للاستخراج؛ هذه النسخة لا تتضمن OCR. ملاحظة: الملفات الضخمة جدًا قد تتجاوز ذاكرة الهاتف أو المتصفح حتى دون وجود حد 50 ميجابايت برمجي.</p>
+</section>
+
+<section class="panel" id="write">
+<label for="plainName">اسم الملف</label>
+<input id="plainName" type="text" value="النص">
+<label for="plainText">النص</label>
+<textarea id="plainText" placeholder="اكتب النص أو الصقه هنا..."></textarea>
+<div class="row">
+<button class="action primary" id="savePlain" type="button">حفظ ملف TXT</button>
+<button class="action soft" id="clearPlain" type="button">مسح النص</button>
+</div>
+<div id="plainStatus" role="status" aria-live="polite"></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const tabs = document.querySelectorAll('.tab');
+ tabs.forEach(t => t.addEventListener('click', () => {
+   tabs.forEach(x => x.classList.toggle('active', x===t));
+   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id===t.dataset.tab));
+ }));
+ if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
+   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+ let selectedFile = null;
+ const fileInput = $('pdfFile'), drop = $('drop');
+ function setStatus(el, msg, error=false){el.textContent=msg;el.classList.toggle('error',error)}
+ function safeName(v){return (v.trim()||'النص').replace(/[\\/:*?"<>|]/g,'_').replace(/\.txt$/i,'')}
+ function saveTxt(text,name,statusEl){
+   if(!text.trim()){setStatus(statusEl,'لا يوجد نص لحفظه.',true);return}
+   const blob = new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
+   const url = URL.createObjectURL(blob), a=document.createElement('a');
+   a.href=url;a.download=safeName(name)+'.txt';document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1200);
+   setStatus(statusEl,'تم تجهيز ملف TXT للتنزيل.');
+ }
+ function chooseFile(file){
+   if(!file)return;
+   if(file.type!=='application/pdf' && !file.name.toLowerCase().endsWith('.pdf')){
+     setStatus($('pdfStatus'),'يرجى اختيار ملف PDF فقط.',true);return;
+   }
+   selectedFile=file;$('filemeta').textContent=file.name+' — '+(file.size/1024/1024).toFixed(2)+' MB';
+   $('extract').disabled=false;$('pdfName').value=safeName(file.name.replace(/\.pdf$/i,''))+'_txt';
+   setStatus($('pdfStatus'),'تم اختيار الملف. اضغط استخراج النص.');
+ }
+ drop.addEventListener('click',()=>fileInput.click());
+ fileInput.addEventListener('change',()=>chooseFile(fileInput.files[0]));
+ ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));
+ ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));
+ drop.addEventListener('drop',e=>chooseFile(e.dataTransfer.files[0]));
+ $('clearPdf').addEventListener('click',()=>{
+   selectedFile=null;fileInput.value='';$('filemeta').textContent='لم يتم اختيار ملف بعد — لا يوجد حد حجم محدد في الأداة';
+   $('extract').disabled=true;$('pdfText').value='';$('pdfName').value='النص_المستخرج';
+   $('progress').style.display='none';setStatus($('pdfStatus'),'');
+ });
+ $('extract').addEventListener('click',async()=>{
+   if(!selectedFile)return;
+   if(!window.pdfjsLib){setStatus($('pdfStatus'),'تعذر تحميل مكتبة قراءة PDF. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.',true);return}
+   $('extract').disabled=true;$('pdfText').value='';$('progress').style.display='block';$('bar').style.width='0%';
+   setStatus($('pdfStatus'),'جارٍ قراءة الملف...');
+   try{
+     setStatus($('pdfStatus'),'جارٍ تحميل الملف إلى ذاكرة الجهاز. قد يستغرق ذلك وقتًا مع الملفات الكبيرة...');
+     const data=await selectedFile.arrayBuffer();
+     const pdf=await pdfjsLib.getDocument({data: new Uint8Array(data), stopAtErrors:false}).promise;
+     const pages=[];let chars=0;
+     for(let n=1;n<=pdf.numPages;n++){
+       const page=await pdf.getPage(n), content=await page.getTextContent();
+       let line='', pageText='';
+       for(const item of content.items){
+         if(!item.str)continue;
+         const str=item.str;
+         if(line && item.hasEOL===false) line+=str;
+         else {pageText+=line+(line?' ':'');line=str;}
+         if(item.hasEOL){pageText+=line+'\n';line='';}
+       }
+       pageText+=line;
+       pages.push('--- الصفحة '+n+' ---\n'+pageText.trim());
+       chars+=pageText.trim().length;
+       page.cleanup();
+       $('bar').style.width=(n/pdf.numPages*100)+'%';
+       setStatus($('pdfStatus'),'تم استخراج الصفحة '+n+' من '+pdf.numPages+'...');
+     }
+     $('pdfText').value=pages.join('\n\n');
+     if(chars<30) setStatus($('pdfStatus'),'لم يُعثر على نص كافٍ. قد يكون الملف ممسوحًا ضوئيًا ويحتاج إلى OCR.',true);
+     else setStatus($('pdfStatus'),'اكتمل استخراج النص من '+pdf.numPages+' صفحة. راجع النص ثم احفظه.');
+   }catch(err){
+     console.error(err);setStatus($('pdfStatus'),'تعذر قراءة الملف. قد يكون تالفًا أو محميًا بكلمة مرور، أو أن ذاكرة الجهاز غير كافية لمعالجته. جرّب تقسيم PDF إلى ملفات أصغر.',true);
+   }finally{$('extract').disabled=false}
+ });
+ $('savePdfText').addEventListener('click',()=>saveTxt($('pdfText').value,$('pdfName').value,$('pdfStatus')));
+ $('savePlain').addEventListener('click',()=>saveTxt($('plainText').value,$('plainName').value,$('plainStatus')));
+ $('clearPlain').addEventListener('click',()=>{
+   if($('plainText').value&&!confirm('هل تريد مسح النص؟'))return;
+   $('plainText').value='';setStatus($('plainStatus'),'');$('plainText').focus();
+ });
+})();
+</script>
+</body>
+</html>
