@@ -38,7 +38,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <body>
 <main>
 <h1>محول PDF إلى TXT</h1>
-<p class="sub">استخرج النص من ملفات PDF، أو اكتب نصك مباشرة، ثم احفظه في ملف TXT يدعم العربية.</p>
+<p class="sub">استخرج النص من ملفات PDF كبيرة أو صغيرة، أو اكتب نصك مباشرة، ثم احفظه في ملف TXT يدعم العربية. لا يوجد حد 50 ميجابايت محدد داخل الأداة؛ وقد تحد ذاكرة الجهاز من حجم الملف الممكن معالجته.</p>
 <div class="tabs">
 <button class="tab active" data-tab="pdf" type="button">تحويل PDF إلى TXT</button>
 <button class="tab" data-tab="write" type="button">كتابة نص وحفظه</button>
@@ -47,7 +47,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <section class="panel active" id="pdf">
 <div class="drop" id="drop">
 <strong>اضغط لاختيار ملف PDF</strong><br>أو اسحب الملف وأفلته هنا
-<div class="filemeta" id="filemeta">لم يتم اختيار ملف بعد</div>
+<div class="filemeta" id="filemeta">لم يتم اختيار ملف بعد — لا يوجد حد حجم محدد في الأداة</div>
 <input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
 </div>
 <div class="row">
@@ -61,7 +61,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <label for="pdfName">اسم ملف TXT الناتج</label>
 <input id="pdfName" type="text" value="النص_المستخرج">
 <div class="row"><button class="action primary" id="savePdfText" type="button">حفظ النص بصيغة TXT</button></div>
-<p class="note">تتم معالجة الملف داخل متصفحك ولا يُرفع إلى خادم. إذا كان PDF عبارة عن صور ممسوحة ضوئيًا فقد لا يحتوي على نص قابل للاستخراج؛ هذه النسخة لا تتضمن OCR.</p>
+<p class="note">تتم معالجة الملف داخل متصفحك ولا يُرفع إلى خادم. إذا كان PDF عبارة عن صور ممسوحة ضوئيًا فقد لا يحتوي على نص قابل للاستخراج؛ هذه النسخة لا تتضمن OCR. ملاحظة: الملفات الضخمة جدًا قد تتجاوز ذاكرة الهاتف أو المتصفح حتى دون وجود حد 50 ميجابايت برمجي.</p>
 </section>
 
 <section class="panel" id="write">
@@ -116,7 +116,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));
  drop.addEventListener('drop',e=>chooseFile(e.dataTransfer.files[0]));
  $('clearPdf').addEventListener('click',()=>{
-   selectedFile=null;fileInput.value='';$('filemeta').textContent='لم يتم اختيار ملف بعد';
+   selectedFile=null;fileInput.value='';$('filemeta').textContent='لم يتم اختيار ملف بعد — لا يوجد حد حجم محدد في الأداة';
    $('extract').disabled=true;$('pdfText').value='';$('pdfName').value='النص_المستخرج';
    $('progress').style.display='none';setStatus($('pdfStatus'),'');
  });
@@ -126,8 +126,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
    $('extract').disabled=true;$('pdfText').value='';$('progress').style.display='block';$('bar').style.width='0%';
    setStatus($('pdfStatus'),'جارٍ قراءة الملف...');
    try{
+     setStatus($('pdfStatus'),'جارٍ تحميل الملف إلى ذاكرة الجهاز. قد يستغرق ذلك وقتًا مع الملفات الكبيرة...');
      const data=await selectedFile.arrayBuffer();
-     const pdf=await pdfjsLib.getDocument({data}).promise;
+     const pdf=await pdfjsLib.getDocument({data: new Uint8Array(data), stopAtErrors:false}).promise;
      const pages=[];let chars=0;
      for(let n=1;n<=pdf.numPages;n++){
        const page=await pdf.getPage(n), content=await page.getTextContent();
@@ -142,6 +143,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
        pageText+=line;
        pages.push('--- الصفحة '+n+' ---\n'+pageText.trim());
        chars+=pageText.trim().length;
+       page.cleanup();
        $('bar').style.width=(n/pdf.numPages*100)+'%';
        setStatus($('pdfStatus'),'تم استخراج الصفحة '+n+' من '+pdf.numPages+'...');
      }
@@ -149,7 +151,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
      if(chars<30) setStatus($('pdfStatus'),'لم يُعثر على نص كافٍ. قد يكون الملف ممسوحًا ضوئيًا ويحتاج إلى OCR.',true);
      else setStatus($('pdfStatus'),'اكتمل استخراج النص من '+pdf.numPages+' صفحة. راجع النص ثم احفظه.');
    }catch(err){
-     console.error(err);setStatus($('pdfStatus'),'تعذر قراءة الملف. قد يكون تالفًا أو محميًا بكلمة مرور.',true);
+     console.error(err);setStatus($('pdfStatus'),'تعذر قراءة الملف. قد يكون تالفًا أو محميًا بكلمة مرور، أو أن ذاكرة الجهاز غير كافية لمعالجته. جرّب تقسيم PDF إلى ملفات أصغر.',true);
    }finally{$('extract').disabled=false}
  });
  $('savePdfText').addEventListener('click',()=>saveTxt($('pdfText').value,$('pdfName').value,$('pdfStatus')));
