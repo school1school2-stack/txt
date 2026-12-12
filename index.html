@@ -16,8 +16,13 @@ h1{font-size:24px;margin:0 0 7px} .sub{color:var(--muted);line-height:1.8;margin
 .tab.active{background:var(--blue);border-color:var(--blue);color:white}
 .panel{display:none}.panel.active{display:block}
 label{display:block;font-weight:bold;margin:14px 0 7px}
-input[type=text],textarea{width:100%;border:1px solid #cbd6de;border-radius:10px;padding:12px;font:inherit;color:var(--ink);background:#fff}
-textarea{min-height:42vh;resize:vertical;line-height:1.9;white-space:pre-wrap}
+input[type=text],textarea,.editor{width:100%;border:1px solid #cbd6de;border-radius:10px;padding:14px;font:inherit;color:var(--ink);background:#fff}
+textarea,.editor{min-height:42vh;resize:vertical;line-height:2;white-space:pre-wrap;font-size:18px;direction:rtl;text-align:right}
+.editor{overflow:auto;outline:none}.editor:empty:before{content:attr(data-placeholder);color:#89959e;pointer-events:none}
+.editor:focus{outline:2px solid #b8d6e5;border-color:#6d9fb9}
+.toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+.toolbar button{border:1px solid var(--line);background:#f7f9fa;color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+.toolbar button:active{background:var(--blue2)}
 input:focus,textarea:focus{outline:2px solid #b8d6e5;border-color:#6d9fb9}
 .drop{border:2px dashed #a9c2d0;background:#f7fbfd;border-radius:14px;padding:25px 14px;text-align:center;cursor:pointer;line-height:1.9}
 .drop.drag{background:#eaf4f8;border-color:var(--blue)}
@@ -32,7 +37,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .note{font-size:13px;color:var(--muted);line-height:1.8;margin-top:12px}
 .progress{height:7px;background:#edf1f4;border-radius:20px;overflow:hidden;margin-top:10px;display:none}
 .progress span{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
-@media(max-width:560px){main{margin:0 auto;padding:16px}h1{font-size:21px}textarea{min-height:48vh}.row button{flex:1}}
+@media(max-width:560px){main{margin:0 auto;padding:16px}h1{font-size:21px}textarea,.editor{min-height:48vh;font-size:18px}.row button{flex:1}}
 </style>
 </head>
 <body>
@@ -57,10 +62,21 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <div class="progress" id="progress"><span id="bar"></span></div>
 <div id="pdfStatus" role="status" aria-live="polite"></div>
 <label for="pdfText">النص المستخرج (يمكنك مراجعته وتعديله)</label>
-<textarea id="pdfText" placeholder="سيظهر النص المستخرج من ملف PDF هنا..."></textarea>
+<div class="toolbar" data-editor="pdfText" aria-label="تنسيق النص">
+<button type="button" data-command="bold"><b>عريض</b></button>
+<button type="button" data-command="italic"><i>مائل</i></button>
+<button type="button" data-command="underline"><u>تسطير</u></button>
+<button type="button" data-command="increase">تكبير الخط +</button>
+<button type="button" data-command="decrease">تصغير الخط −</button>
+<button type="button" data-command="rtl">يمين إلى يسار</button>
+</div>
+<div id="pdfText" class="editor" contenteditable="true" role="textbox" aria-multiline="true" dir="rtl" data-placeholder="سيظهر النص المستخرج من ملف PDF هنا..."></div>
 <label for="pdfName">اسم ملف TXT الناتج</label>
 <input id="pdfName" type="text" value="النص_المستخرج">
-<div class="row"><button class="action primary" id="savePdfText" type="button">حفظ النص بصيغة TXT</button></div>
+<div class="row">
+<button class="action primary" id="savePdfText" type="button">حفظ النص بصيغة TXT</button>
+<button class="action soft" id="savePdfHtml" type="button">حفظ مع التنسيق HTML</button>
+</div>
 <p class="note">تتم معالجة الملف داخل متصفحك ولا يُرفع إلى خادم. إذا كان PDF عبارة عن صور ممسوحة ضوئيًا فقد لا يحتوي على نص قابل للاستخراج؛ هذه النسخة لا تتضمن OCR. ملاحظة: الملفات الضخمة جدًا قد تتجاوز ذاكرة الهاتف أو المتصفح حتى دون وجود حد 50 ميجابايت برمجي.</p>
 </section>
 
@@ -68,9 +84,18 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <label for="plainName">اسم الملف</label>
 <input id="plainName" type="text" value="النص">
 <label for="plainText">النص</label>
-<textarea id="plainText" placeholder="اكتب النص أو الصقه هنا..."></textarea>
+<div class="toolbar" data-editor="plainText" aria-label="تنسيق النص">
+<button type="button" data-command="bold"><b>عريض</b></button>
+<button type="button" data-command="italic"><i>مائل</i></button>
+<button type="button" data-command="underline"><u>تسطير</u></button>
+<button type="button" data-command="increase">تكبير الخط +</button>
+<button type="button" data-command="decrease">تصغير الخط −</button>
+<button type="button" data-command="rtl">يمين إلى يسار</button>
+</div>
+<div id="plainText" class="editor" contenteditable="true" role="textbox" aria-multiline="true" dir="rtl" data-placeholder="اكتب النص أو الصقه هنا..."></div>
 <div class="row">
 <button class="action primary" id="savePlain" type="button">حفظ ملف TXT</button>
+<button class="action soft" id="savePlainHtml" type="button">حفظ مع التنسيق HTML</button>
 <button class="action soft" id="clearPlain" type="button">مسح النص</button>
 </div>
 <div id="plainStatus" role="status" aria-live="polite"></div>
@@ -117,13 +142,13 @@ button:disabled{opacity:.55;cursor:not-allowed}
  drop.addEventListener('drop',e=>chooseFile(e.dataTransfer.files[0]));
  $('clearPdf').addEventListener('click',()=>{
    selectedFile=null;fileInput.value='';$('filemeta').textContent='لم يتم اختيار ملف بعد — لا يوجد حد حجم محدد في الأداة';
-   $('extract').disabled=true;$('pdfText').value='';$('pdfName').value='النص_المستخرج';
+   $('extract').disabled=true;$('pdfText').innerHTML='';$('pdfName').value='النص_المستخرج';
    $('progress').style.display='none';setStatus($('pdfStatus'),'');
  });
  $('extract').addEventListener('click',async()=>{
    if(!selectedFile)return;
    if(!window.pdfjsLib){setStatus($('pdfStatus'),'تعذر تحميل مكتبة قراءة PDF. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.',true);return}
-   $('extract').disabled=true;$('pdfText').value='';$('progress').style.display='block';$('bar').style.width='0%';
+   $('extract').disabled=true;$('pdfText').innerHTML='';$('progress').style.display='block';$('bar').style.width='0%';
    setStatus($('pdfStatus'),'جارٍ قراءة الملف...');
    try{
      setStatus($('pdfStatus'),'جارٍ تحميل الملف إلى ذاكرة الجهاز. قد يستغرق ذلك وقتًا مع الملفات الكبيرة...');
@@ -147,18 +172,18 @@ button:disabled{opacity:.55;cursor:not-allowed}
        $('bar').style.width=(n/pdf.numPages*100)+'%';
        setStatus($('pdfStatus'),'تم استخراج الصفحة '+n+' من '+pdf.numPages+'...');
      }
-     $('pdfText').value=pages.join('\n\n');
+     $('pdfText').textContent=pages.join('\n\n');
      if(chars<30) setStatus($('pdfStatus'),'لم يُعثر على نص كافٍ. قد يكون الملف ممسوحًا ضوئيًا ويحتاج إلى OCR.',true);
      else setStatus($('pdfStatus'),'اكتمل استخراج النص من '+pdf.numPages+' صفحة. راجع النص ثم احفظه.');
    }catch(err){
      console.error(err);setStatus($('pdfStatus'),'تعذر قراءة الملف. قد يكون تالفًا أو محميًا بكلمة مرور، أو أن ذاكرة الجهاز غير كافية لمعالجته. جرّب تقسيم PDF إلى ملفات أصغر.',true);
    }finally{$('extract').disabled=false}
  });
- $('savePdfText').addEventListener('click',()=>saveTxt($('pdfText').value,$('pdfName').value,$('pdfStatus')));
- $('savePlain').addEventListener('click',()=>saveTxt($('plainText').value,$('plainName').value,$('plainStatus')));
+ $('savePdfText').addEventListener('click',()=>saveTxt(editorText($('pdfText')),$('pdfName').value,$('pdfStatus')));
+ $('savePlain').addEventListener('click',()=>saveTxt(editorText($('plainText')),$('plainName').value,$('plainStatus')));
  $('clearPlain').addEventListener('click',()=>{
-   if($('plainText').value&&!confirm('هل تريد مسح النص؟'))return;
-   $('plainText').value='';setStatus($('plainStatus'),'');$('plainText').focus();
+   if(editorText($('plainText')).trim()&&!confirm('هل تريد مسح النص؟'))return;
+   $('plainText').innerHTML='';setStatus($('plainStatus'),'');$('plainText').focus();
  });
 })();
 </script>
