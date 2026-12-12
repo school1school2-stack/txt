@@ -74,8 +74,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <label for="pdfName">اسم ملف TXT الناتج</label>
 <input id="pdfName" type="text" value="النص_المستخرج">
 <div class="row">
-<button class="action primary" id="savePdfText" type="button">حفظ النص بصيغة TXT</button>
-<button class="action soft" id="savePdfHtml" type="button">حفظ مع التنسيق HTML</button>
+<button class="action primary" id="savePdfHtml" type="button">حفظ النص مع التنسيق</button>
+<button class="action soft" id="savePdfText" type="button">حفظ نص عادي TXT</button>
 </div>
 <p class="note">تتم معالجة الملف داخل متصفحك ولا يُرفع إلى خادم. إذا كان PDF عبارة عن صور ممسوحة ضوئيًا فقد لا يحتوي على نص قابل للاستخراج؛ هذه النسخة لا تتضمن OCR. ملاحظة: الملفات الضخمة جدًا قد تتجاوز ذاكرة الهاتف أو المتصفح حتى دون وجود حد 50 ميجابايت برمجي.</p>
 </section>
@@ -94,8 +94,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
 </div>
 <div id="plainText" class="editor" contenteditable="true" role="textbox" aria-multiline="true" dir="rtl" data-placeholder="اكتب النص أو الصقه هنا..."></div>
 <div class="row">
-<button class="action primary" id="savePlain" type="button">حفظ ملف TXT</button>
-<button class="action soft" id="savePlainHtml" type="button">حفظ مع التنسيق HTML</button>
+<button class="action primary" id="savePlainHtml" type="button">حفظ النص مع التنسيق</button>
+<button class="action soft" id="savePlain" type="button">حفظ نص عادي TXT</button>
 <button class="action soft" id="clearPlain" type="button">مسح النص</button>
 </div>
 <div id="plainStatus" role="status" aria-live="polite"></div>
@@ -147,9 +147,32 @@ button:disabled{opacity:.55;cursor:not-allowed}
  }
  function saveHtml(editor, name, statusEl) {
    if (!editorText(editor).trim()) { setStatus(statusEl, 'لا يوجد نص لحفظه.', true); return; }
-   const html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + safeName(name) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;font-size:18px;line-height:2;direction:rtl;text-align:right;white-space:pre-wrap;padding:24px;}</style></head><body>' + editor.innerHTML + '</body></html>';
+
+   // Preserve selected-text formatting and whole-editor settings.
+   const computed = getComputedStyle(editor);
+   const fontSize = editor.style.fontSize || computed.fontSize || '18px';
+   const direction = editor.dir || computed.direction || 'rtl';
+   const alignment = editor.style.textAlign || computed.textAlign || 'right';
+   const lineHeight = editor.style.lineHeight || computed.lineHeight || '2';
+   const content = editor.innerHTML;
+
+   const html = '<!DOCTYPE html>' +
+     '<html lang="ar" dir="' + direction + '">' +
+     '<head><meta charset="UTF-8">' +
+     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+     '<title>' + safeName(name) + '</title>' +
+     '<style>body{margin:0;padding:24px;font-family:Tahoma,Arial,sans-serif;}' +
+     '.saved-content{font-size:' + fontSize + ';line-height:' + lineHeight +
+     ';direction:' + direction + ';text-align:' + alignment +
+     ';white-space:pre-wrap;overflow-wrap:anywhere;}' +
+     '.saved-content p{margin:0 0 .6em;}</style></head><body>' +
+     '<div class="saved-content" dir="' + direction +
+     '" style="font-size:' + fontSize + ';line-height:' + lineHeight +
+     ';direction:' + direction + ';text-align:' + alignment + ';">' +
+     content + '</div></body></html>';
+
    downloadBlob(new Blob(['\uFEFF', html], {type:'text/html;charset=utf-8'}), safeName(name) + '.html');
-   setStatus(statusEl, 'تم حفظ النص مع التنسيق بصيغة HTML.');
+   setStatus(statusEl, 'تم تنزيل ملف HTML مع الاحتفاظ بالتنسيق وحجم الخط والمحاذاة. افتح ملف HTML لمشاهدة التنسيق.');
  }
  function chooseFile(file) {
    if (!file) return;
