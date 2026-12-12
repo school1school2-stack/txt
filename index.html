@@ -105,85 +105,179 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 (() => {
+ 'use strict';
  const $ = id => document.getElementById(id);
  const tabs = document.querySelectorAll('.tab');
- tabs.forEach(t => t.addEventListener('click', () => {
-   tabs.forEach(x => x.classList.toggle('active', x===t));
-   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id===t.dataset.tab));
+ tabs.forEach(tab => tab.addEventListener('click', () => {
+   tabs.forEach(x => x.classList.toggle('active', x === tab));
+   document.querySelectorAll('.panel').forEach(panel => panel.classList.toggle('active', panel.id === tab.dataset.tab));
  }));
- if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
-   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+ if (window.pdfjsLib) {
+   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ }
 
  let selectedFile = null;
- const fileInput = $('pdfFile'), drop = $('drop');
- function setStatus(el, msg, error=false){el.textContent=msg;el.classList.toggle('error',error)}
- function safeName(v){return (v.trim()||'النص').replace(/[\\/:*?"<>|]/g,'_').replace(/\.txt$/i,'')}
- function saveTxt(text,name,statusEl){
-   if(!text.trim()){setStatus(statusEl,'لا يوجد نص لحفظه.',true);return}
-   const blob = new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
-   const url = URL.createObjectURL(blob), a=document.createElement('a');
-   a.href=url;a.download=safeName(name)+'.txt';document.body.appendChild(a);a.click();a.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),1200);
-   setStatus(statusEl,'تم تجهيز ملف TXT للتنزيل.');
+ const fileInput = $('pdfFile');
+ const drop = $('drop');
+ const savedRanges = new WeakMap();
+
+ function setStatus(el, msg, error = false) {
+   if (!el) return;
+   el.textContent = msg;
+   el.classList.toggle('error', error);
  }
- function chooseFile(file){
-   if(!file)return;
-   if(file.type!=='application/pdf' && !file.name.toLowerCase().endsWith('.pdf')){
-     setStatus($('pdfStatus'),'يرجى اختيار ملف PDF فقط.',true);return;
+ function safeName(value) {
+   return (value.trim() || 'النص').replace(/[\\/:*?"<>|]/g, '_').replace(/\.html?$/i, '').replace(/\.txt$/i, '');
+ }
+ function editorText(editor) {
+   return (editor.innerText || editor.textContent || '').replace(/\u00a0/g, ' ');
+ }
+ function downloadBlob(blob, filename) {
+   const url = URL.createObjectURL(blob);
+   const a = document.createElement('a');
+   a.href = url; a.download = filename;
+   document.body.appendChild(a); a.click(); a.remove();
+   setTimeout(() => URL.revokeObjectURL(url), 1500);
+ }
+ function saveTxt(text, name, statusEl) {
+   if (!text.trim()) { setStatus(statusEl, 'لا يوجد نص لحفظه.', true); return; }
+   downloadBlob(new Blob(['\uFEFF', text], {type:'text/plain;charset=utf-8'}), safeName(name) + '.txt');
+   setStatus(statusEl, 'تم تجهيز ملف TXT للتنزيل.');
+ }
+ function saveHtml(editor, name, statusEl) {
+   if (!editorText(editor).trim()) { setStatus(statusEl, 'لا يوجد نص لحفظه.', true); return; }
+   const html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + safeName(name) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;font-size:18px;line-height:2;direction:rtl;text-align:right;white-space:pre-wrap;padding:24px;}</style></head><body>' + editor.innerHTML + '</body></html>';
+   downloadBlob(new Blob(['\uFEFF', html], {type:'text/html;charset=utf-8'}), safeName(name) + '.html');
+   setStatus(statusEl, 'تم حفظ النص مع التنسيق بصيغة HTML.');
+ }
+ function chooseFile(file) {
+   if (!file) return;
+   if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+     setStatus($('pdfStatus'), 'يرجى اختيار ملف PDF فقط.', true); return;
    }
-   selectedFile=file;$('filemeta').textContent=file.name+' — '+(file.size/1024/1024).toFixed(2)+' MB';
-   $('extract').disabled=false;$('pdfName').value=safeName(file.name.replace(/\.pdf$/i,''))+'_txt';
-   setStatus($('pdfStatus'),'تم اختيار الملف. اضغط استخراج النص.');
+   selectedFile = file;
+   $('filemeta').textContent = file.name + ' — ' + (file.size / 1024 / 1024).toFixed(2) + ' MB';
+   $('extract').disabled = false;
+   $('pdfName').value = safeName(file.name.replace(/\.pdf$/i, '')) + '_txt';
+   setStatus($('pdfStatus'), 'تم اختيار الملف. اضغط استخراج النص.');
  }
- drop.addEventListener('click',()=>fileInput.click());
- fileInput.addEventListener('change',()=>chooseFile(fileInput.files[0]));
- ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));
- ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));
- drop.addEventListener('drop',e=>chooseFile(e.dataTransfer.files[0]));
- $('clearPdf').addEventListener('click',()=>{
-   selectedFile=null;fileInput.value='';$('filemeta').textContent='لم يتم اختيار ملف بعد — لا يوجد حد حجم محدد في الأداة';
-   $('extract').disabled=true;$('pdfText').innerHTML='';$('pdfName').value='النص_المستخرج';
-   $('progress').style.display='none';setStatus($('pdfStatus'),'');
+
+ drop.addEventListener('click', () => fileInput.click());
+ fileInput.addEventListener('change', () => chooseFile(fileInput.files[0]));
+ ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+ ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+ drop.addEventListener('drop', e => chooseFile(e.dataTransfer.files[0]));
+
+ $('clearPdf').addEventListener('click', () => {
+   selectedFile = null; fileInput.value = '';
+   $('filemeta').textContent = 'لم يتم اختيار ملف بعد — لا يوجد حد حجم محدد في الأداة';
+   $('extract').disabled = true; $('pdfText').innerHTML = ''; $('pdfName').value = 'النص_المستخرج';
+   $('progress').style.display = 'none'; $('bar').style.width = '0%';
+   setStatus($('pdfStatus'), 'تمت إزالة الملف ومسح النص.');
  });
- $('extract').addEventListener('click',async()=>{
-   if(!selectedFile)return;
-   if(!window.pdfjsLib){setStatus($('pdfStatus'),'تعذر تحميل مكتبة قراءة PDF. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.',true);return}
-   $('extract').disabled=true;$('pdfText').innerHTML='';$('progress').style.display='block';$('bar').style.width='0%';
-   setStatus($('pdfStatus'),'جارٍ قراءة الملف...');
-   try{
-     setStatus($('pdfStatus'),'جارٍ تحميل الملف إلى ذاكرة الجهاز. قد يستغرق ذلك وقتًا مع الملفات الكبيرة...');
-     const data=await selectedFile.arrayBuffer();
-     const pdf=await pdfjsLib.getDocument({data: new Uint8Array(data), stopAtErrors:false}).promise;
-     const pages=[];let chars=0;
-     for(let n=1;n<=pdf.numPages;n++){
-       const page=await pdf.getPage(n), content=await page.getTextContent();
-       let line='', pageText='';
-       for(const item of content.items){
-         if(!item.str)continue;
-         const str=item.str;
-         if(line && item.hasEOL===false) line+=str;
-         else {pageText+=line+(line?' ':'');line=str;}
-         if(item.hasEOL){pageText+=line+'\n';line='';}
+
+ $('extract').addEventListener('click', async () => {
+   if (!selectedFile) { setStatus($('pdfStatus'), 'اختر ملف PDF أولاً.', true); return; }
+   if (!window.pdfjsLib) { setStatus($('pdfStatus'), 'تعذر تحميل مكتبة قراءة PDF. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.', true); return; }
+   $('extract').disabled = true; $('pdfText').innerHTML = '';
+   $('progress').style.display = 'block'; $('bar').style.width = '0%';
+   setStatus($('pdfStatus'), 'جارٍ قراءة الملف...');
+   try {
+     const data = await selectedFile.arrayBuffer();
+     const pdf = await pdfjsLib.getDocument({data:new Uint8Array(data), stopAtErrors:false}).promise;
+     const pages = []; let chars = 0;
+     for (let n = 1; n <= pdf.numPages; n++) {
+       const page = await pdf.getPage(n);
+       const content = await page.getTextContent();
+       let line = '', pageText = '';
+       for (const item of content.items) {
+         if (!item.str) continue;
+         const str = item.str;
+         if (line && item.hasEOL === false) line += str;
+         else { pageText += line + (line ? ' ' : ''); line = str; }
+         if (item.hasEOL) { pageText += line + '\n'; line = ''; }
        }
-       pageText+=line;
-       pages.push('--- الصفحة '+n+' ---\n'+pageText.trim());
-       chars+=pageText.trim().length;
+       pageText += line;
+       pages.push('--- الصفحة ' + n + ' ---\n' + pageText.trim());
+       chars += pageText.trim().length;
        page.cleanup();
-       $('bar').style.width=(n/pdf.numPages*100)+'%';
-       setStatus($('pdfStatus'),'تم استخراج الصفحة '+n+' من '+pdf.numPages+'...');
+       $('bar').style.width = (n / pdf.numPages * 100) + '%';
+       setStatus($('pdfStatus'), 'تم استخراج الصفحة ' + n + ' من ' + pdf.numPages + '...');
      }
-     $('pdfText').textContent=pages.join('\n\n');
-     if(chars<30) setStatus($('pdfStatus'),'لم يُعثر على نص كافٍ. قد يكون الملف ممسوحًا ضوئيًا ويحتاج إلى OCR.',true);
-     else setStatus($('pdfStatus'),'اكتمل استخراج النص من '+pdf.numPages+' صفحة. راجع النص ثم احفظه.');
-   }catch(err){
-     console.error(err);setStatus($('pdfStatus'),'تعذر قراءة الملف. قد يكون تالفًا أو محميًا بكلمة مرور، أو أن ذاكرة الجهاز غير كافية لمعالجته. جرّب تقسيم PDF إلى ملفات أصغر.',true);
-   }finally{$('extract').disabled=false}
+     $('pdfText').textContent = pages.join('\n\n');
+     if (chars < 30) setStatus($('pdfStatus'), 'لم يُعثر على نص كافٍ. قد يكون الملف ممسوحًا ضوئيًا ويحتاج إلى OCR.', true);
+     else setStatus($('pdfStatus'), 'اكتمل استخراج النص من ' + pdf.numPages + ' صفحة. راجع النص ثم احفظه.');
+   } catch (err) {
+     console.error(err);
+     setStatus($('pdfStatus'), 'تعذر قراءة الملف. قد يكون تالفًا أو محميًا بكلمة مرور، أو أن ذاكرة الجهاز غير كافية لمعالجته. جرّب تقسيم PDF إلى ملفات أصغر.', true);
+   } finally { $('extract').disabled = false; }
  });
- $('savePdfText').addEventListener('click',()=>saveTxt(editorText($('pdfText')),$('pdfName').value,$('pdfStatus')));
- $('savePlain').addEventListener('click',()=>saveTxt(editorText($('plainText')),$('plainName').value,$('plainStatus')));
- $('clearPlain').addEventListener('click',()=>{
-   if(editorText($('plainText')).trim()&&!confirm('هل تريد مسح النص؟'))return;
-   $('plainText').innerHTML='';setStatus($('plainStatus'),'');$('plainText').focus();
+
+ $('savePdfText').addEventListener('click', () => saveTxt(editorText($('pdfText')), $('pdfName').value, $('pdfStatus')));
+ $('savePlain').addEventListener('click', () => saveTxt(editorText($('plainText')), $('plainName').value, $('plainStatus')));
+ $('savePdfHtml').addEventListener('click', () => saveHtml($('pdfText'), $('pdfName').value, $('pdfStatus')));
+ $('savePlainHtml').addEventListener('click', () => saveHtml($('plainText'), $('plainName').value, $('plainStatus')));
+ $('clearPlain').addEventListener('click', () => {
+   if (editorText($('plainText')).trim() && !confirm('هل تريد مسح النص؟')) return;
+   $('plainText').innerHTML = ''; setStatus($('plainStatus'), 'تم مسح النص.'); $('plainText').focus();
+ });
+
+ // Preserve the text selection when a toolbar button receives the click.
+ document.querySelectorAll('.editor').forEach(editor => {
+   editor.addEventListener('keyup', () => rememberSelection(editor));
+   editor.addEventListener('mouseup', () => rememberSelection(editor));
+   editor.addEventListener('input', () => rememberSelection(editor));
+ });
+ function rememberSelection(editor) {
+   const sel = window.getSelection();
+   if (!sel || !sel.rangeCount) return;
+   const range = sel.getRangeAt(0);
+   if (editor.contains(range.commonAncestorContainer)) savedRanges.set(editor, range.cloneRange());
+ }
+ function restoreSelection(editor) {
+   editor.focus();
+   const range = savedRanges.get(editor);
+   const sel = window.getSelection();
+   if (range && sel) { sel.removeAllRanges(); sel.addRange(range); }
+ }
+ function changeSelectionFont(editor, delta) {
+   restoreSelection(editor);
+   const sel = window.getSelection();
+   if (!sel || !sel.rangeCount || sel.isCollapsed) {
+     const current = parseFloat(getComputedStyle(editor).fontSize) || 18;
+     editor.style.fontSize = Math.max(12, Math.min(48, current + delta)) + 'px';
+     return;
+   }
+   const range = sel.getRangeAt(0);
+   const span = document.createElement('span');
+   span.style.fontSize = Math.max(12, Math.min(48, (parseFloat(getComputedStyle(editor).fontSize) || 18) + delta)) + 'px';
+   try {
+     const contents = range.extractContents();
+     span.appendChild(contents); range.insertNode(span);
+     const next = document.createRange(); next.selectNodeContents(span);
+     sel.removeAllRanges(); sel.addRange(next); rememberSelection(editor);
+   } catch (e) { console.warn('تعذر تغيير حجم التحديد', e); }
+ }
+ document.querySelectorAll('.toolbar button').forEach(button => {
+   button.addEventListener('mousedown', e => e.preventDefault());
+   button.addEventListener('click', () => {
+     const toolbar = button.closest('.toolbar');
+     const editor = $(toolbar.dataset.editor);
+     if (!editor) return;
+     const command = button.dataset.command;
+     if (command === 'increase') changeSelectionFont(editor, 2);
+     else if (command === 'decrease') changeSelectionFont(editor, -2);
+     else if (command === 'rtl') {
+       editor.dir = 'rtl'; editor.style.direction = 'rtl'; editor.style.textAlign = 'right';
+       restoreSelection(editor);
+     } else {
+       restoreSelection(editor);
+       const map = {bold:'bold', italic:'italic', underline:'underline'};
+       if (map[command]) document.execCommand(map[command], false, null);
+       rememberSelection(editor);
+     }
+   });
  });
 })();
 </script>
